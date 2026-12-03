@@ -46,6 +46,17 @@ function priceError(priceValue: string): string | null {
   return null;
 }
 
+function parseVariants(draft: string): unknown[] {
+  const trimmed = draft.trim();
+  if (!trimmed) return [];
+  try {
+    const parsed = JSON.parse(trimmed);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function dateToLocalInput(value: string | null | undefined): string {
   if (!value) return "";
   const date = new Date(value);
@@ -266,6 +277,7 @@ function ProductCreateForm({
   const [promoStartsAt, setPromoStartsAt] = useState("");
   const [promoEndsAt, setPromoEndsAt] = useState("");
   const [promoMaxUses, setPromoMaxUses] = useState("");
+  const [variantDraft, setVariantDraft] = useState("");
   const [fileProgress, setFileProgress] = useState<{ name: string; percent: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [generatingCopy, setGeneratingCopy] = useState(false);
@@ -433,6 +445,7 @@ function ProductCreateForm({
         affiliatePercent: Number(affiliatePercent),
         affiliateInstructions: affiliateInstructions.trim(),
         affiliateTerms: affiliateTerms.trim(),
+        variants: parseVariants(variantDraft),
         promoCode: promoCode.trim().toUpperCase() || undefined,
         promoDiscountPercent: promoCode.trim() ? Number(promoDiscountPercent) : undefined,
         promoStartsAt: promoStartsAt ? new Date(promoStartsAt).toISOString() : undefined,
@@ -568,6 +581,18 @@ function ProductCreateForm({
             </p>
           </div>
 
+          <div className="space-y-2">
+            <Label htmlFor="product-variants">Variantes (JSON facultatif)</Label>
+            <Textarea
+              id="product-variants"
+              value={variantDraft}
+              onChange={(event) => setVariantDraft(event.target.value)}
+              placeholder={'[{\"name\":\"Taille\",\"value\":\"XL\",\"sku\":\"XL-001\",\"priceDeltaXOF\":500,\"stock\":10}]'}
+              className="min-h-24"
+            />
+            <p className="text-xs text-muted-foreground">Format : name, value, sku, priceDeltaXOF, stock.</p>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="product-type">Type *</Label>
@@ -666,6 +691,10 @@ function ProductCreateForm({
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-variants">Variantes (JSON)</Label>
+            <Textarea id="edit-variants" value={variantDraft} onChange={(event) => setVariantDraft(event.target.value)} className="min-h-24" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -854,6 +883,9 @@ function ProductEditForm({
   const [affiliateInstructions, setAffiliateInstructions] = useState(product.affiliateInstructions ?? "");
   const [affiliateTerms, setAffiliateTerms] = useState(product.affiliateTerms ?? "");
   const [stock, setStock] = useState(product.stock === null ? "" : String(product.stock));
+  const [variantDraft, setVariantDraft] = useState(
+    JSON.stringify(product.variants ?? [], null, 2),
+  );
   const [status, setStatus] = useState<ProductStatus>(product.status);
   const [submitting, setSubmitting] = useState(false);
 
@@ -895,6 +927,7 @@ function ProductEditForm({
         affiliatePercent: Number(affiliatePercent),
         affiliateInstructions: affiliateInstructions.trim(),
         affiliateTerms: affiliateTerms.trim(),
+        variants: parseVariants(variantDraft),
         status,
       };
       if (product.type === "PHYSICAL") body.stock = Number(stock || "0");

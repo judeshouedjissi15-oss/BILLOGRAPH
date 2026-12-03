@@ -10,6 +10,7 @@ import {
   Package,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Store as StoreIcon,
   Truck,
 } from "lucide-react";
@@ -23,6 +24,8 @@ import { navigateTo } from "../lib/use-hash-route";
 import { formatBytes, formatXOF } from "@/lib/format";
 import { getActiveProductPrice } from "@/lib/product-pricing";
 import { CATEGORIES } from "@/lib/constants";
+import { useToast } from "@/hooks/use-toast";
+import { addToCart } from "../lib/cart-store";
 import type { PublicProductDetail } from "@/types/api";
 
 type ProductStore = {
@@ -48,6 +51,7 @@ function categoryLabel(categoryId: string): string {
 
 export function ProductView({ slug }: { slug: string }) {
   const [state, setState] = useState<ProductState>({ status: "loading" });
+  const { toast } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +133,7 @@ export function ProductView({ slug }: { slug: string }) {
 
   const { product, store } = state;
   const effectivePrice = getActiveProductPrice(product);
+  const variants = product.variants ?? [];
   const hasActiveSale = effectivePrice !== product.priceXOF;
   const isDigital = product.type === "DIGITAL";
   const outOfStock = !isDigital && product.stock !== null && product.stock <= 0;
@@ -238,6 +243,9 @@ export function ProductView({ slug }: { slug: string }) {
                   <Badge variant="outline">{product.fileCount} fichiers inclus</Badge>
                 ) : null}
                 {hasActiveSale && <Badge className="bg-rose-600 text-white">Promotion</Badge>}
+                {variants.length > 0 ? (
+                  <Badge variant="outline">{variants.length} variante{variants.length > 1 ? "s" : ""}</Badge>
+                ) : null}
                 {!isDigital && product.stock !== null && (
                   <Badge variant={outOfStock ? "destructive" : "outline"}>
                     {outOfStock ? "Épuisé" : `${product.stock} en stock`}
@@ -288,6 +296,19 @@ export function ProductView({ slug }: { slug: string }) {
                     {store.trustMessage}
                   </p>
                 )}
+                {variants.length > 0 ? (
+                  <div className="mt-4 rounded-xl border p-4">
+                    <p className="text-sm font-semibold">Variantes disponibles</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {variants.map((variant) => (
+                        <Badge key={variant.id} variant="outline" className="px-3 py-1.5">
+                          {variant.name} : {variant.value}
+                          {variant.priceDeltaXOF !== 0 ? ` · ${variant.priceDeltaXOF > 0 ? "+" : ""}${formatXOF(variant.priceDeltaXOF)}` : ""}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
 
                 <Button
                 size="lg"
@@ -302,6 +323,23 @@ export function ProductView({ slug }: { slug: string }) {
                     ? "Obtenir gratuitement"
                     : product.purchaseLabel || "Acheter maintenant"}
                 {!outOfStock && <ArrowRight className="ml-auto size-5" aria-hidden="true" />}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                className="mt-3 h-12 w-full rounded-xl"
+                disabled={outOfStock}
+                onClick={() => {
+                  addToCart(product.slug, 1);
+                  toast({
+                    title: "Ajouté au panier",
+                    description: product.title,
+                  });
+                }}
+              >
+                <ShoppingCart className="size-5" aria-hidden="true" />
+                Ajouter au panier
               </Button>
               <p className="mt-3 text-center text-xs text-muted-foreground">
                 Vous pourrez vérifier votre commande avant de confirmer.

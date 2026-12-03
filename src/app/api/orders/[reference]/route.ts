@@ -11,7 +11,10 @@ import { logAudit } from "@/lib/audit";
 type RouteContext = { params: Promise<{ reference: string }> };
 
 const patchSchema = z.object({
-  action: z.enum(["MARK_DELIVERED", "CANCEL"]),
+  action: z.enum(["MARK_DELIVERED", "CANCEL", "ADD_TRACKING"]),
+  trackingCode: z.string().trim().min(2).max(120).optional(),
+  trackingCarrier: z.string().trim().min(2).max(80).optional(),
+  trackingUrl: z.string().trim().url().max(500).optional(),
 });
 
 // Champ public restreint — ne JAMAIS exposer la boutique interne, les clés de
@@ -24,6 +27,9 @@ function publicOrder(order: {
   createdAt: Date;
   paidAt: Date | null;
   items: { titleSnapshot: string; quantity: number; unitPriceXOF: number }[];
+  trackingCode?: string | null;
+  trackingCarrier?: string | null;
+  trackingUrl?: string | null;
 }) {
   return {
     reference: order.reference,
@@ -32,6 +38,9 @@ function publicOrder(order: {
     paymentMethod: order.paymentMethod,
     createdAt: order.createdAt,
     paidAt: order.paidAt,
+    trackingCode: order.trackingCode ?? null,
+    trackingCarrier: order.trackingCarrier ?? null,
+    trackingUrl: order.trackingUrl ?? null,
     items: order.items.map((i) => ({
       titleSnapshot: i.titleSnapshot,
       quantity: i.quantity,
@@ -73,6 +82,30 @@ export async function PATCH(req: Request, ctx: RouteContext) {
       throw new HttpError(403, "Cette commande n'appartient pas à votre boutique");
     }
 
+    if (body.action === "ADD_TRACKING") {
+      if (order.status !== "PAID" && order.status !== "DELIVERED") {
+        throw new HttpError(409, "Le suivi n'est disponible que pour une commande payée");
+      }
+      if (!body.trackingCode) throw new HttpError(422, "Le code de suivi est requis");
+      const updated = await db.order.update({
+        where: { id: order.id },
+        data: {
+          trackingCode: body.trackingCode,
+          trackingCarrier: body.trackingCarrier ?? null,
+          trackingUrl: body.trackingUrl ?? null,
+        },
+        include: orderInclude,
+      });
+      await logAudit({
+        actorUserId: user.id,
+        action: "ORDER_TRACKING_UPDATED",
+        entity: "Order",
+        entityId: order.id,
+        metadata: { reference, trackingCode: body.trackingCode, trackingCarrier: body.trackingCarrier ?? null },
+      });
+      return jsonOk({ order: publicOrder(updated) });
+    }
+
     if (body.action === "MARK_DELIVERED") {
       if (order.status !== "PAID") {
         throw new HttpError(409, "Seule une commande payée peut être marquée comme livrée");
@@ -103,6 +136,10 @@ export async function PATCH(req: Request, ctx: RouteContext) {
         include: { items: { include: { product: true } }, customer: true },
       });
       await tx.affiliateCommission.updateMany({
+        where: { orderId: order.id, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      await tx.partnerCommission.updateMany({
         where: { orderId: order.id, status: "PENDING" },
         data: { status: "CANCELLED" },
       });

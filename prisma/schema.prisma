@@ -55,6 +55,11 @@ model User {
   productUploads                ProductUpload[]
   affiliateLinks                AffiliateLink[]
   affiliateCommissions          AffiliateCommission[]    @relation("AffiliateCommissionOwner")
+  partnerCommissions            PartnerCommission[]      @relation("PartnerCommissionOwner")
+  partnerPayoutProfile          PartnerPayoutProfile?
+  partnerWithdrawals            PartnerWithdrawal[]      @relation("PartnerWithdrawalOwner")
+  processedPartnerWithdrawals   PartnerWithdrawal[]      @relation("PartnerWithdrawalProcessor")
+  referredStores                Store[]                   @relation("StoreReferrer")
   affiliatePayoutProfile        AffiliatePayoutProfile?
   affiliateWithdrawals          AffiliateWithdrawal[]    @relation("AffiliateWithdrawalOwner")
   buyerReferralCode             BuyerReferralCode?
@@ -135,13 +140,17 @@ model Store {
   status       String       @default("ACTIVE") // ACTIVE | SUSPENDED
   verifiedAt   DateTime?
   verifiedById String?
+  referredById String?
+  referredAt   DateTime?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   owner        User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   verifiedBy   User?        @relation("StoreVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  referredBy   User?        @relation("StoreReferrer", fields: [referredById], references: [id], onDelete: SetNull)
   products     Product[]
   orders       Order[]
   withdrawals  Withdrawal[]
+  partnerCommissions PartnerCommission[]
 
   @@index([ownerId])
 }
@@ -320,9 +329,25 @@ model Product {
   affiliateLinks   AffiliateLink[]
   promoCodes       PromoCode[]
   reviews          Review[]
+  variants         ProductVariant[]
 
   @@index([storeId])
   @@index([status])
+}
+
+model ProductVariant {
+  id          String   @id @default(cuid())
+  productId   String
+  name        String
+  value       String
+  sku         String?
+  priceDeltaXOF Int    @default(0)
+  stock       Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
 }
 
 model Customer {
@@ -344,6 +369,11 @@ model Order {
   totalXOF               Int
   commissionXOF          Int                  @default(0) // commission plateforme prélevée (configurable côté admin)
   affiliateCommissionXOF Int                  @default(0)
+  partnerCommissionXOF   Int                  @default(0)
+  refundedXOF            Int                  @default(0)
+  trackingCode           String?
+  trackingCarrier        String?
+  trackingUrl            String?
   affiliateRatePercent   Int                  @default(0)
   discountXOF            Int                  @default(0)
   affiliateLinkId        String?
@@ -362,6 +392,7 @@ model Order {
   affiliateLink          AffiliateLink?       @relation(fields: [affiliateLinkId], references: [id], onDelete: SetNull)
   promoCode              PromoCode?           @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
   affiliateCommission    AffiliateCommission?
+  partnerCommission      PartnerCommission?
   buyerReferralCode      BuyerReferralCode?   @relation(fields: [buyerReferralCodeId], references: [id], onDelete: SetNull)
   referralCreditRedemption ReferralCreditRedemption?
   referralCredit         ReferralCredit?
@@ -570,6 +601,79 @@ model AffiliateCommission {
   @@index([affiliateUserId, status, createdAt])
 }
 
+model PartnerCommission {
+  id               String   @id @default(cuid())
+  orderId          String   @unique
+  storeId          String
+  referrerUserId   String
+  platformAmountXOF Int
+  referrerAmountXOF Int
+  sellerAmountXOF  Int
+  originalTotalXOF Int
+  refundedAmountXOF Int     @default(0)
+  remainingAmountXOF Int
+  ratePercent      Int      @default(2)
+  status           String   @default("PENDING") // PENDING | AVAILABLE | PAID | CANCELLED | REFUNDED | ADJUSTED
+  paidAmountXOF    Int      @default(0)
+  validatedAt      DateTime?
+  availableAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  referrer         User     @relation("PartnerCommissionOwner", fields: [referrerUserId], references: [id], onDelete: Cascade)
+  allocations      PartnerWithdrawalAllocation[]
+
+  @@index([referrerUserId, status, createdAt])
+  @@index([storeId, status, createdAt])
+}
+
+model PartnerPayoutProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  countryCode String   @default("BJ")
+  operator    String
+  phoneNumber String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PartnerWithdrawal {
+  id          String   @id @default(cuid())
+  userId      String
+  amountXOF   Int
+  countryCode String   @default("BJ")
+  operator    String
+  phoneNumber String
+  status      String   @default("PENDING") // PENDING | APPROVED | PROCESSING | PAID | FAILED | REJECTED
+  providerRef String?
+  isManual    Boolean  @default(false)
+  adminNote   String?
+  requestedAt DateTime @default(now())
+  processedAt DateTime?
+  processedBy String?
+  allocations PartnerWithdrawalAllocation[]
+  user        User     @relation("PartnerWithdrawalOwner", fields: [userId], references: [id], onDelete: Cascade)
+  processor   User?    @relation("PartnerWithdrawalProcessor", fields: [processedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, requestedAt])
+  @@index([status, requestedAt])
+}
+
+model PartnerWithdrawalAllocation {
+  id           String            @id @default(cuid())
+  commissionId String
+  withdrawalId String
+  amountXOF    Int
+  createdAt    DateTime          @default(now())
+  commission   PartnerCommission @relation(fields: [commissionId], references: [id], onDelete: Cascade)
+  withdrawal   PartnerWithdrawal @relation(fields: [withdrawalId], references: [id], onDelete: Cascade)
+
+  @@unique([commissionId, withdrawalId])
+  @@index([withdrawalId])
+}
+
 model AffiliateWithdrawal {
   id              String                          @id @default(cuid())
   userId          String
@@ -630,6 +734,8 @@ model PromoCode {
 model PlatformSettings {
   id                   String   @id @default("main")
   commissionPercent    Int      @default(10) // commission plateforme TOTALE, frais de paiement inclus (configurable côté admin)
+  partnerCommissionPercent Int  @default(2)
+  partnerMinWithdrawalXOF Int   @default(30000)
   siteName             String   @default("BILLOGRAPH")
   // CONTENU DU SITE — modifiable depuis Paramètres (admin), synchronisé
   // automatiquement partout (null = valeur par défaut du code).

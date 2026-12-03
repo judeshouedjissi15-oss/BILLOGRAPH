@@ -106,6 +106,14 @@ export async function confirmOrderPayment(params: {
           availableAt: new Date(),
         },
       });
+      await tx.partnerCommission.updateMany({
+        where: { orderId: order.id, status: "PENDING" },
+        data: {
+          status: "AVAILABLE",
+          validatedAt: new Date(),
+          availableAt: new Date(),
+        },
+      });
       if (
         order.totalXOF > 0 &&
         order.buyerReferralCode &&
@@ -164,6 +172,10 @@ export async function confirmOrderPayment(params: {
       });
       await tx.referralCreditRedemption.deleteMany({ where: { orderId: order.id } });
       await tx.affiliateCommission.updateMany({
+        where: { orderId: order.id, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      await tx.partnerCommission.updateMany({
         where: { orderId: order.id, status: "PENDING" },
         data: { status: "CANCELLED" },
       });

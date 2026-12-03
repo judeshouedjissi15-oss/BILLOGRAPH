@@ -32,6 +32,7 @@ export const adminChallengeSchema = z.object({
 
 export const storeCreateSchema = z.object({
   name: z.string().trim().min(2, "Nom de boutique requis").max(80),
+  referralCode: z.string().trim().toUpperCase().min(6).max(32).optional(),
   slug: z
     .string()
     .trim()
@@ -74,6 +75,13 @@ export const productCreateSchema = z.object({
   affiliatePercent: z.number().int().min(1).max(50).default(10),
   affiliateInstructions: z.string().trim().max(1200).optional(),
   affiliateTerms: z.string().trim().max(1200).optional(),
+  variants: z.array(z.object({
+    name: z.string().trim().min(1).max(40),
+    value: z.string().trim().min(1).max(80),
+    sku: z.string().trim().max(80).nullable().optional(),
+    priceDeltaXOF: z.number().int().min(-10_000_000).max(10_000_000).default(0),
+    stock: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  })).max(50).optional(),
   status: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
   stock: z.number().int().min(0).max(1_000_000).optional(),
 });
@@ -137,6 +145,8 @@ export const optionalEmail = (max: number) =>
 export const adminSettingsUpdateSchema = z
   .object({
     commissionPercent: z.number().int().min(0).max(50).optional(),
+    partnerCommissionPercent: z.number().int().min(0).max(50).optional(),
+    partnerMinWithdrawalXOF: z.number().int().min(1000).max(100_000_000).optional(),
     siteName: z.string().trim().min(2, "Nom du site requis (2 caractères minimum)").max(40).optional(),
     siteTagline: optionalText(80),
     heroTitle: optionalText(140),

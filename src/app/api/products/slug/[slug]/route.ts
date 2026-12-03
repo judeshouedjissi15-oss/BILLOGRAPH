@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
 
     const product = await db.product.findUnique({
       where: { slug },
-      include: { store: true, files: { select: { id: true, fileName: true, fileSize: true, position: true }, orderBy: { position: "asc" } } },
+      include: { store: true, files: { select: { id: true, fileName: true, fileSize: true, position: true }, orderBy: { position: "asc" } }, variants: true },
     });
     if (!product || product.deletedAt || product.status !== "PUBLISHED" || product.store.status !== "ACTIVE") {
       throw new HttpError(404, "Produit introuvable");
@@ -38,6 +38,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
         fileName: product.fileName,
         fileSize: product.fileSize,
         stock: product.stock,
+        variants: product.variants.map((variant) => ({
+          id: variant.id,
+          name: variant.name,
+          value: variant.value,
+          sku: variant.sku,
+          priceDeltaXOF: variant.priceDeltaXOF,
+          stock: variant.stock,
+        })),
         createdAt: product.createdAt,
       },
       store: {

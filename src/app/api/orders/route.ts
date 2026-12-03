@@ -25,6 +25,7 @@ import { confirmOrderPayment } from "@/lib/order-confirm";
 import { newOrderReference } from "@/lib/slug";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
+import { calculatePartnerCommission } from "@/lib/partner-commission";
 import type { Order, Payment } from "@prisma/client";
 
 const IDEMPOTENCE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
@@ -147,6 +148,13 @@ export async function POST(req: Request) {
     }
     const totalXOF = recentMatching?.totalXOF ?? preCreditTotalXOF - referralCreditUsedXOF;
     const commissionXOF = Math.round((totalXOF * settings.commissionPercent) / 100);
+    const partnerSplit = calculatePartnerCommission(
+      totalXOF,
+      settings.commissionPercent,
+      Boolean(product.store.referredById),
+      settings.partnerCommissionPercent,
+    );
+    const partnerCommissionXOF = partnerSplit.referrerAmountXOF;
     const affiliateCommissionXOF =
       affiliateLink && product.affiliateEnabled
         ? Math.round((totalXOF * product.affiliatePercent) / 100)
@@ -301,6 +309,7 @@ export async function POST(req: Request) {
           status: "PENDING",
           totalXOF,
           commissionXOF,
+          partnerCommissionXOF,
           affiliateCommissionXOF,
           affiliateRatePercent: affiliateLink ? product.affiliatePercent : 0,
           discountXOF,
@@ -328,6 +337,21 @@ export async function POST(req: Request) {
             affiliateUserId: affiliateLink.userId,
             amountXOF: affiliateCommissionXOF,
             ratePercent: product.affiliatePercent,
+          },
+        });
+      }
+      if (product.store.referredById && partnerCommissionXOF > 0) {
+        await tx.partnerCommission.create({
+          data: {
+            orderId: order.id,
+            storeId: product.storeId,
+            referrerUserId: product.store.referredById,
+            platformAmountXOF: partnerSplit.platformAmountXOF,
+            referrerAmountXOF: partnerSplit.referrerAmountXOF,
+            sellerAmountXOF: partnerSplit.sellerAmountXOF,
+            originalTotalXOF: totalXOF,
+            remainingAmountXOF: partnerSplit.referrerAmountXOF,
+            ratePercent: settings.partnerCommissionPercent,
           },
         });
       }

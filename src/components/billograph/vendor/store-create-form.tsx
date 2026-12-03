@@ -524,6 +524,8 @@ export function StoreCreateForm({ onCreated }: StoreCreateFormProps) {
     }
     setSubmitting(true);
     try {
+      const hashQuery = window.location.hash.split("?")[1] ?? "";
+      const referralCode = new URLSearchParams(hashQuery).get("ref")?.trim().toUpperCase() || undefined;
       const data = await apiFetch<{ store: Store }>("/api/stores", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -536,6 +538,7 @@ export function StoreCreateForm({ onCreated }: StoreCreateFormProps) {
           deliveryInfo: (answers.digitalDelivery || answers.orderProcessing || answers.serviceDelivery || "").slice(0, 600) || undefined,
           returnPolicy: answers.refundPolicy?.slice(0, 600) || undefined,
           trustMessage: answers.slogan || undefined,
+          referralCode,
           onboardingResponses: answers,
         }),
       });

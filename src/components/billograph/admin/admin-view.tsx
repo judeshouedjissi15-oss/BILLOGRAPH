@@ -30,6 +30,7 @@ import {
   Users,
   Wallet,
   Webhook,
+  Gift,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,6 +63,8 @@ import { ExportProjectCard } from "./export-project-card";
 import { MessageReportsTab } from "./message-reports-tab";
 import { MessagingControlsTab } from "./messaging-controls-tab";
 import { DeletionRequestsTab } from "./deletion-requests-tab";
+import { PartnerWithdrawalsTab } from "./partner-withdrawals-tab";
+import { PartnerCommissionsTab } from "./partner-commissions-tab";
 import { formatDate } from "@/lib/format";
 import type { AdminPaymentsInfo, AdminStats, PlatformSettingsInfo, User } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -81,6 +84,8 @@ const ADMIN_NAV_ITEMS: WorkspaceNavItem[] = [
   { value: "withdrawals", label: "Retraits", icon: Wallet },
   { value: "affiliate-withdrawals", label: "Retraits affiliés", icon: Link2 },
   { value: "affiliate-commissions", label: "Gestion des commissions", icon: Percent },
+  { value: "partner-withdrawals", label: "Retraits Partners", icon: Gift },
+  { value: "partner-commissions", label: "Commissions Partners", icon: Percent },
   { value: "announcements", label: "Annonces", icon: Megaphone },
   { value: "trash", label: "Corbeille", icon: Trash2 },
   { value: "audit", label: "Journal d'audit", icon: ScrollText },
@@ -690,6 +695,14 @@ export function AdminView({ user }: AdminViewProps) {
         {!readOnly && (
           <TabsContent value="affiliate-commissions" className="mt-0">
             <AffiliateCommissionsTab />
+          </TabsContent>
+        )}
+        <TabsContent value="partner-withdrawals" className="mt-0">
+          <PartnerWithdrawalsTab readOnly={readOnly} />
+        </TabsContent>
+        {!readOnly && (
+          <TabsContent value="partner-commissions" className="mt-0">
+            <PartnerCommissionsTab />
           </TabsContent>
         )}
         <TabsContent value="announcements" className="mt-0">

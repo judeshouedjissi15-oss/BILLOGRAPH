@@ -13,7 +13,7 @@ export async function GET() {
 
     const products = await db.product.findMany({
       where: { storeId: store.id, deletedAt: null },
-      include: { files: { orderBy: { position: "asc" } } },
+      include: { files: { orderBy: { position: "asc" } }, variants: true },
       orderBy: { createdAt: "desc" },
     });
 
@@ -46,6 +46,7 @@ export async function GET() {
           size: Number(file.fileSize),
         })),
         stock: p.stock,
+        variants: p.variants,
         createdAt: p.createdAt,
       })),
     });

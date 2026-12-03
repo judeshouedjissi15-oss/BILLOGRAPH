@@ -216,6 +216,7 @@ export async function POST(req: NextRequest) {
       affiliatePercent: number("affiliatePercent", "Le taux d'affiliation"),
       affiliateInstructions: text("affiliateInstructions"),
       affiliateTerms: text("affiliateTerms"),
+      variants: jsonRequest && Array.isArray(json.variants) ? json.variants : undefined,
     });
 
     if (data.salePriceXOF !== undefined && data.salePriceXOF !== null &&
@@ -419,6 +420,9 @@ export async function POST(req: NextRequest) {
               }
             : undefined,
           stock: data.type === "DIGITAL" ? null : data.stock ?? null, // stock = produits physiques
+          variants: data.variants?.length
+            ? { create: data.variants.map((variant) => ({ ...variant })) }
+            : undefined,
         },
       });
     } catch (err) {

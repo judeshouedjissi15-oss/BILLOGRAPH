@@ -3,7 +3,7 @@
 // Header sticky : logo, navigation, état de session (menu déroulant)
 // + panneau de menu mobile INTÉGRÉ au site (pas de tiroir modal).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronDown,
   Gift,
@@ -15,6 +15,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Sparkles,
   Store,
   UserRound,
@@ -79,6 +80,25 @@ function MenuGridIcon() {
 
 export function Header({ route, user, userLoading, onLogout }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
+
+  useEffect(() => {
+    const refreshCart = () => {
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem("blg:cart") ?? "[]");
+        setCartCount(Array.isArray(parsed) ? parsed.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) : 0);
+      } catch {
+        setCartCount(0);
+      }
+    };
+    refreshCart();
+    window.addEventListener("storage", refreshCart);
+    window.addEventListener("blg-cart-change", refreshCart);
+    return () => {
+      window.removeEventListener("storage", refreshCart);
+      window.removeEventListener("blg-cart-change", refreshCart);
+    };
+  }, []);
 
   const goHome = () => navigateTo("#/");
   const goMarket = () => navigateTo("#/market");
@@ -92,6 +112,7 @@ export function Header({ route, user, userLoading, onLogout }: HeaderProps) {
   const goProfil = () => navigateTo("#/profil");
   const goAffiliates = () => navigateTo("#/affiliations");
   const goReferrals = () => navigateTo("#/parrainage");
+  const goCart = () => navigateTo("#/panier");
 
   const closeThen = (action: () => void) => {
     setMobileOpen(false);
@@ -150,6 +171,21 @@ export function Header({ route, user, userLoading, onLogout }: HeaderProps) {
 
         {/* Espace de droite */}
         <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="relative size-10"
+            aria-label={`Ouvrir le panier, ${cartCount} article${cartCount > 1 ? "s" : ""}`}
+            onClick={goCart}
+          >
+            <ShoppingCart className="size-5" aria-hidden="true" />
+            {cartCount > 0 ? (
+              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            ) : null}
+          </Button>
           {/* Bascule sombre/clair : visible en toutes circonstances */}
           <ThemeToggle />
           {userLoading ? (

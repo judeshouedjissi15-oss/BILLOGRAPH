@@ -74,6 +74,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         stock: newType === "DIGITAL" ? null : newStock ?? null, // stock = produits physiques
       },
     });
+    if (data.variants !== undefined) {
+      await db.productVariant.deleteMany({ where: { productId: updated.id } });
+      if (data.variants.length) {
+        await db.productVariant.createMany({
+          data: data.variants.map((variant) => ({
+            productId: updated.id,
+            name: variant.name,
+            value: variant.value,
+            sku: variant.sku ?? null,
+            priceDeltaXOF: variant.priceDeltaXOF,
+            stock: variant.stock ?? null,
+          })),
+        });
+      }
+    }
 
     await logAudit({
       actorUserId: user.id,

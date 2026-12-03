@@ -86,6 +86,9 @@ export async function GET(req: Request) {
           downloadCount: t.downloadCount,
           maxDownloads: t.maxDownloads,
         })),
+        trackingCode: o.trackingCode,
+        trackingCarrier: o.trackingCarrier,
+        trackingUrl: o.trackingUrl,
       })),
     });
   } catch (err) {

@@ -65,6 +65,7 @@ export type PublicProduct = {
 export type PublicProductDetail = PublicProduct & {
   fileName: string | null;
   fileSize: number | null;
+  variants?: Array<{ id: string; name: string; value: string; sku: string | null; priceDeltaXOF: number; stock: number | null }>;
 };
 
 export type VendorProduct = PublicProduct & {
@@ -77,6 +78,7 @@ export type VendorProduct = PublicProduct & {
   affiliateInstructions?: string | null;
   affiliateTerms?: string | null;
   files?: { id: string; name: string; size: number }[];
+  variants?: Array<{ id: string; name: string; value: string; sku: string | null; priceDeltaXOF: number; stock: number | null }>;
 };
 
 export type DownloadTokenInfo = {
@@ -107,6 +109,9 @@ export type PublicOrder = {
   createdAt: string;
   paidAt: string | null;
   items: OrderItemInfo[];
+  trackingCode?: string | null;
+  trackingCarrier?: string | null;
+  trackingUrl?: string | null;
 };
 
 export type VendorOrder = {
@@ -122,6 +127,9 @@ export type VendorOrder = {
   customer: { name: string; email: string; phone?: string | null };
   items: OrderItemInfo[];
   downloadTokens: DownloadTokenInfo[];
+  trackingCode?: string | null;
+  trackingCarrier?: string | null;
+  trackingUrl?: string | null;
 };
 
 export type CheckoutResponse = {

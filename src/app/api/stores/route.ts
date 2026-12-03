@@ -26,6 +26,20 @@ export async function POST(req: NextRequest) {
       if (taken) throw new HttpError(409, "Ce slug de boutique est déjà utilisé");
     }
     const slug = data.slug ?? (await uniqueSlug(data.name));
+    let referredById: string | null = null;
+    if (data.referralCode) {
+      const referral = await db.buyerReferralCode.findUnique({
+        where: { code: data.referralCode },
+        include: { user: { select: { id: true, status: true } } },
+      });
+      if (!referral || referral.user.status !== "ACTIVE") {
+        throw new HttpError(422, "Code de parrainage invalide");
+      }
+      if (referral.userId === user.id) {
+        throw new HttpError(422, "Vous ne pouvez pas parrainer votre propre boutique");
+      }
+      referredById = referral.userId;
+    }
 
     let store;
     try {
@@ -38,6 +52,8 @@ export async function POST(req: NextRequest) {
             description: data.description ?? null,
             color: data.color, // undefined → défaut Prisma (#0B7A6B)
             phone: data.phone ?? null,
+            referredById,
+            referredAt: referredById ? new Date() : null,
           },
         });
         if (user.role !== "ADMIN") {

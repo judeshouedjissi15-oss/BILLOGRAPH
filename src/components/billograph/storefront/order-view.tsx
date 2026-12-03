@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Download,
+  FileDown,
   Loader2,
   Package,
   RefreshCw,
@@ -54,6 +55,7 @@ export function OrderView({ reference }: { reference: string }) {
   const [downloadEmail, setDownloadEmail] = useState("");
   const [downloadLookupError, setDownloadLookupError] = useState<string | null>(null);
   const [lookingUpDownloads, setLookingUpDownloads] = useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
 
   const mountedRef = useRef(true);
   const attemptsRef = useRef(0);
@@ -234,6 +236,38 @@ export function OrderView({ reference }: { reference: string }) {
     event.preventDefault();
     void retrieveDownloads(downloadEmail);
   };
+  const handleInvoiceDownload = async () => {
+    if (!downloadEmail.trim()) {
+      setDownloadLookupError("Indiquez l’email utilisé lors de la commande pour télécharger la facture.");
+      return;
+    }
+    setDownloadingInvoice(true);
+    setDownloadLookupError(null);
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(order.reference)}/invoice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: downloadEmail.trim() }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error || "Impossible de générer la facture.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `facture-${order.reference}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (invoiceError) {
+      setDownloadLookupError(invoiceError instanceof Error ? invoiceError.message : "Facture indisponible.");
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
@@ -367,7 +401,35 @@ export function OrderView({ reference }: { reference: string }) {
               Moyen de paiement : {paymentMethodLabel(order.paymentMethod)}
               {order.paidAt ? ` · Payée le ${formatDate(order.paidAt)}` : ""}
             </p>
+            {order.trackingCode ? (
+              <div className="mt-4 rounded-lg border p-4">
+                <p className="text-sm font-semibold">Suivi de livraison</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {order.trackingCarrier ? `${order.trackingCarrier} · ` : ""}{order.trackingCode}
+                </p>
+                {order.trackingUrl ? (
+                  <a className="mt-2 inline-block text-sm text-primary underline" href={order.trackingUrl} target="_blank" rel="noreferrer">Ouvrir le suivi</a>
+                ) : null}
+              </div>
+            ) : null}
           </section>
+
+          {isPaid && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-6 w-full"
+              onClick={() => void handleInvoiceDownload()}
+              disabled={downloadingInvoice}
+            >
+              {downloadingInvoice ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <FileDown className="size-4" aria-hidden="true" />
+              )}
+              Télécharger la facture PDF
+            </Button>
+          )}
 
           {isPaid && !myOrder && (
             <form onSubmit={handleDownloadLookup} className="mt-6 space-y-3 rounded-lg border p-4">

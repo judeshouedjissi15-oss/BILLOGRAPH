@@ -82,6 +82,8 @@ async function settingsResponse(req: Request) {
   return jsonOk({
     settings: {
       commissionPercent: settings.commissionPercent,
+      partnerCommissionPercent: settings.partnerCommissionPercent,
+      partnerMinWithdrawalXOF: settings.partnerMinWithdrawalXOF,
       siteName: settings.siteName,
       reviewsAutoPublish: settings.reviewsAutoPublish,
       ...content,
@@ -127,6 +129,8 @@ export async function PATCH(req: Request) {
 
     // Champs simples (identité, commission, avis).
     if (body.commissionPercent !== undefined) updatedFields.push("commissionPercent");
+    if (body.partnerCommissionPercent !== undefined) updatedFields.push("partnerCommissionPercent");
+    if (body.partnerMinWithdrawalXOF !== undefined) updatedFields.push("partnerMinWithdrawalXOF");
     if (body.siteName !== undefined) updatedFields.push("siteName");
     if (body.reviewsAutoPublish !== undefined) updatedFields.push("reviewsAutoPublish");
 
@@ -154,6 +158,8 @@ export async function PATCH(req: Request) {
       where: { id: settings.id },
       data: {
         ...(body.commissionPercent !== undefined ? { commissionPercent: body.commissionPercent } : {}),
+        ...(body.partnerCommissionPercent !== undefined ? { partnerCommissionPercent: body.partnerCommissionPercent } : {}),
+        ...(body.partnerMinWithdrawalXOF !== undefined ? { partnerMinWithdrawalXOF: body.partnerMinWithdrawalXOF } : {}),
         ...(body.siteName !== undefined ? { siteName: body.siteName } : {}),
         ...(body.reviewsAutoPublish !== undefined
           ? { reviewsAutoPublish: body.reviewsAutoPublish }

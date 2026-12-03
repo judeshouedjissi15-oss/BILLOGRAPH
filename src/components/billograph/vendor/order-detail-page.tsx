@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiFetch } from "../lib/api-client";
 import { navigateTo } from "../lib/use-hash-route";
@@ -55,6 +57,9 @@ export function VendorOrderPage({ reference }: { reference: string }) {
   const { toast } = useToast();
   const [state, setState] = useState<PageState>({ status: "loading" });
   const [actionBusy, setActionBusy] = useState(false);
+  const [trackingCode, setTrackingCode] = useState("");
+  const [trackingCarrier, setTrackingCarrier] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
 
   const load = useCallback(async () => {
     setState({ status: "loading" });
@@ -86,13 +91,18 @@ export function VendorOrderPage({ reference }: { reference: string }) {
     queueMicrotask(load);
   }, [load]);
 
-  const runAction = async (action: "MARK_DELIVERED" | "CANCEL") => {
+  const runAction = async (action: "MARK_DELIVERED" | "CANCEL" | "ADD_TRACKING") => {
     setActionBusy(true);
     try {
       const data = await apiFetch<{ order: VendorOrder }>(`/api/orders/${reference}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({
+          action,
+          trackingCode: trackingCode.trim() || undefined,
+          trackingCarrier: trackingCarrier.trim() || undefined,
+          trackingUrl: trackingUrl.trim() || undefined,
+        }),
       });
       toast({
         title: action === "MARK_DELIVERED" ? "Commande livrée" : "Commande annulée",
@@ -317,6 +327,22 @@ export function VendorOrderPage({ reference }: { reference: string }) {
         )}
 
         {/* Actions */}
+        {(order.status === "PAID" || order.status === "DELIVERED") && (
+          <Card>
+            <CardContent className="space-y-3 p-5">
+              <h2 className="text-sm font-semibold">Suivi de livraison</h2>
+              {order.trackingCode ? (
+                <p className="text-sm">Code actuel : <strong>{order.trackingCode}</strong>{order.trackingCarrier ? ` · ${order.trackingCarrier}` : ""}</p>
+              ) : null}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1"><Label htmlFor="tracking-code">Code *</Label><Input id="tracking-code" value={trackingCode} onChange={(event) => setTrackingCode(event.target.value)} placeholder="Ex. 123456" /></div>
+                <div className="space-y-1"><Label htmlFor="tracking-carrier">Transporteur</Label><Input id="tracking-carrier" value={trackingCarrier} onChange={(event) => setTrackingCarrier(event.target.value)} placeholder="Ex. DHL" /></div>
+                <div className="space-y-1"><Label htmlFor="tracking-url">Lien de suivi</Label><Input id="tracking-url" value={trackingUrl} onChange={(event) => setTrackingUrl(event.target.value)} placeholder="https://…" /></div>
+              </div>
+              <Button type="button" variant="outline" disabled={actionBusy || !trackingCode.trim()} onClick={() => void runAction("ADD_TRACKING")}>Enregistrer le suivi</Button>
+            </CardContent>
+          </Card>
+        )}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           {order.status === "PAID" && (
             <Button className="h-11" disabled={actionBusy} onClick={() => void runAction("MARK_DELIVERED")}>

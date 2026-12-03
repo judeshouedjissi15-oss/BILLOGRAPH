@@ -32,6 +32,7 @@ import { AffiliateMarketplaceTab } from "@/components/billograph/vendor/affiliat
 import { MarketView } from "@/components/billograph/market-view";
 import { ReferralView } from "@/components/billograph/referral-view";
 import { LabView } from "@/components/billograph/lab-view";
+import { CartView } from "@/components/billograph/storefront/cart-view";
 import { NotFoundView } from "@/components/billograph/not-found";
 import { LoginRequired, PageSkeleton } from "@/components/billograph/fallbacks";
 import { SiteDataProvider } from "@/components/billograph/lib/site-data";
@@ -95,6 +96,8 @@ export default function Home() {
         return <OrderView reference={route.param ?? ""} />;
       case "purchases":
         return <PurchasesView />;
+      case "cart":
+        return <CartView />;
       case "affiliates":
         if (loading) return <PageSkeleton />;
         if (!user) return <LoginRequired />;
